@@ -2,46 +2,57 @@ import ExpoModulesCore
 import UIKit
 
 public class ExpoOpenDocumentModule: Module {
-  private var documentController: UIDocumentInteractionController?
 
   public func definition() -> ModuleDefinition {
     Name("ExpoOpenDocument")
 
-    AsyncFunction("presentPreview") { (uri: String, scheme: String?) -> Bool in
-      return try await self.presentPreview(uri: uri, scheme: scheme)
+    AsyncFunction("presentPreview") { (uri: String, mimeType: String?) -> Bool in
+      return try await self.presentPreview(uri: uri, mimeType: mimeType)
     }
   }
 
-  private func presentPreview(uri: String, scheme: String?) async throws -> Bool {
+  private func presentPreview(uri: String, mimeType: String?) async throws -> Bool {
+    guard let url = URL(string: uri) else {
+      throw DocumentError.invalidURI
+    }
+
     return try await withCheckedThrowingContinuation { continuation in
       DispatchQueue.main.async {
-          // Encode the URI for URL safety
-          guard let encodedUri = uri.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-            let url = URL(string: encodedUri)
-          else {
-            continuation.resume(throwing: DocumentError.invalidURI)
-            return
-          }
+        guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+          let rootViewController = windowScene.windows.first?.rootViewController
+        else {
+          continuation.resume(throwing: DocumentError.noViewController)
+          return
+        }
 
-          // Create document interaction controller
-          let documentController = UIDocumentInteractionController(url: url)
+        let documentController = UIDocumentInteractionController(url: url)
+        let documentDelegate = DocumentInteractionDelegate()
 
-          // Check if scheme is supported (if provided)
-          if let scheme = scheme,
-            let schemeURL = URL(string: scheme),
-            !UIApplication.shared.canOpenURL(schemeURL)
-          {
-            continuation.resume(throwing: DocumentError.unsupportedScheme)
-            return
-          }
+        documentController.delegate = documentDelegate
 
-          if documentController.presentPreview(animated: true) {
-            continuation.resume(returning: true)
-          } else {
-            continuation.resume(throwing: DocumentError.documentNotSupported)
-          }
+        if documentController.presentPreview(animated: true) {
+          continuation.resume(returning: true)
+        } else {
+          continuation.resume(throwing: DocumentError.presentationFailed)
+        }
       }
     }
+  }
+
+}
+
+// MARK: - Document Interaction Delegate
+
+class DocumentInteractionDelegate: NSObject, UIDocumentInteractionControllerDelegate {
+  func documentInteractionControllerViewControllerForPreview(
+    _ controller: UIDocumentInteractionController
+  ) -> UIViewController {
+    if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+      let rootViewController = windowScene.windows.first?.rootViewController
+    {
+      return rootViewController
+    }
+    return UIViewController()
   }
 }
 
@@ -49,20 +60,17 @@ public class ExpoOpenDocumentModule: Module {
 
 enum DocumentError: Error, LocalizedError {
   case invalidURI
-  case unsupportedScheme
-  case documentNotSupported
-  case controllerInitializationFailed
+  case noViewController
+  case presentationFailed
 
   var errorDescription: String? {
     switch self {
     case .invalidURI:
       return "Invalid URI provided"
-    case .unsupportedScheme:
-      return "Scheme is not supported"
-    case .documentNotSupported:
-      return "Document is not supported"
-    case .controllerInitializationFailed:
-      return "Failed to initialize document controller"
+    case .noViewController:
+      return "No view controller available for presentation"
+    case .presentationFailed:
+      return "Failed to present document preview"
     }
   }
 }
