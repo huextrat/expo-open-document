@@ -12,8 +12,7 @@
     "prepare": "expo-module prepare",
     "prepublishOnly": "expo-module prepublishOnly",
     "expo-module": "expo-module",
-    "open:ios": "xed example/ios",
-    "open:android": "open -a \"Android Studio\" example/android"
+    "release": "semantic-release"
   },
   "keywords": [
     "react-native",
@@ -30,10 +29,12 @@
   "homepage": "https://github.com/huextrat/expo-open-document#readme",
   "dependencies": {},
   "devDependencies": {
+    "@semantic-release/git": "^10.0.1",
     "@types/react": "~19.0.0",
-    "expo-module-scripts": "^4.1.10",
     "expo": "~53.0.0",
-    "react-native": "0.79.1"
+    "expo-module-scripts": "^4.1.10",
+    "react-native": "0.79.1",
+    "semantic-release": "^24.2.7"
   },
   "peerDependencies": {
     "expo": "*",

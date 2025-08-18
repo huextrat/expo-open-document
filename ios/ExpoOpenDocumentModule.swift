@@ -1,48 +1,68 @@
 import ExpoModulesCore
+import UIKit
 
 public class ExpoOpenDocumentModule: Module {
-  // Each module class must implement the definition function. The definition consists of components
-  // that describes the module's functionality and behavior.
-  // See https://docs.expo.dev/modules/module-api for more details about available components.
+  private var documentController: UIDocumentInteractionController?
+
   public func definition() -> ModuleDefinition {
-    // Sets the name of the module that JavaScript code will use to refer to the module. Takes a string as an argument.
-    // Can be inferred from module's class name, but it's recommended to set it explicitly for clarity.
-    // The module will be accessible from `requireNativeModule('ExpoOpenDocument')` in JavaScript.
     Name("ExpoOpenDocument")
 
-    // Sets constant properties on the module. Can take a dictionary or a closure that returns a dictionary.
-    Constants([
-      "PI": Double.pi
-    ])
-
-    // Defines event names that the module can send to JavaScript.
-    Events("onChange")
-
-    // Defines a JavaScript synchronous function that runs the native code on the JavaScript thread.
-    Function("hello") {
-      return "Hello world! 👋"
+    AsyncFunction("presentPreview") { (uri: String, scheme: String?) -> Bool in
+      return try await self.presentPreview(uri: uri, scheme: scheme)
     }
+  }
 
-    // Defines a JavaScript function that always returns a Promise and whose native code
-    // is by default dispatched on the different thread than the JavaScript runtime runs on.
-    AsyncFunction("setValueAsync") { (value: String) in
-      // Send an event to JavaScript.
-      self.sendEvent("onChange", [
-        "value": value
-      ])
-    }
+  private func presentPreview(uri: String, scheme: String?) async throws -> Bool {
+    return try await withCheckedThrowingContinuation { continuation in
+      DispatchQueue.main.async {
+          // Encode the URI for URL safety
+          guard let encodedUri = uri.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+            let url = URL(string: encodedUri)
+          else {
+            continuation.resume(throwing: DocumentError.invalidURI)
+            return
+          }
 
-    // Enables the module to be used as a native view. Definition components that are accepted as part of the
-    // view definition: Prop, Events.
-    View(ExpoOpenDocumentView.self) {
-      // Defines a setter for the `url` prop.
-      Prop("url") { (view: ExpoOpenDocumentView, url: URL) in
-        if view.webView.url != url {
-          view.webView.load(URLRequest(url: url))
-        }
+          // Create document interaction controller
+          let documentController = UIDocumentInteractionController(url: url)
+
+          // Check if scheme is supported (if provided)
+          if let scheme = scheme,
+            let schemeURL = URL(string: scheme),
+            !UIApplication.shared.canOpenURL(schemeURL)
+          {
+            continuation.resume(throwing: DocumentError.unsupportedScheme)
+            return
+          }
+
+          if documentController.presentPreview(animated: true) {
+            continuation.resume(returning: true)
+          } else {
+            continuation.resume(throwing: DocumentError.documentNotSupported)
+          }
       }
+    }
+  }
+}
 
-      Events("onLoad")
+// MARK: - Error Types
+
+enum DocumentError: Error, LocalizedError {
+  case invalidURI
+  case unsupportedScheme
+  case documentNotSupported
+  case controllerInitializationFailed
+
+  var errorDescription: String? {
+    switch self {
+    case .invalidURI:
+      return "Invalid URI provided"
+    case .unsupportedScheme:
+      return "Scheme is not supported"
+    case .documentNotSupported:
+      return "Document is not supported"
+    case .controllerInitializationFailed:
+      return "Failed to initialize document controller"
     }
   }
 }

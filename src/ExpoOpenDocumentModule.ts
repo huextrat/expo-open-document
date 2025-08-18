@@ -1,11 +1,7 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import { ExpoOpenDocumentModuleEvents } from './ExpoOpenDocument.types';
-
-declare class ExpoOpenDocumentModule extends NativeModule<ExpoOpenDocumentModuleEvents> {
-  PI: number;
-  hello(): string;
-  setValueAsync(value: string): Promise<void>;
+declare class ExpoOpenDocumentModule extends NativeModule {
+  presentPreview(uri: string, scheme?: string): Promise<boolean>;
 }
 
 // This call loads the native module object from the JSI.
