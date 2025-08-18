@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android", "web"],
+  "apple": {
+    "modules": ["ExpoOpenDocumentModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.opendocument.ExpoOpenDocumentModule"]
+  }
+}

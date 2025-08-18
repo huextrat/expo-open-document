@@ -1,0 +1,10 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "expo-open-document": ["../src/index"],
+      "expo-open-document/*": ["../src/*"]
+    }
+  }
+}
